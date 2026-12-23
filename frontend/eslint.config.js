@@ -7,16 +7,6 @@ import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
   globalIgnores(['dist']),
-  // Generated shadcn/ui primitives: they export helpers next to components
-  // and follow upstream patterns, so the app-code rules below don't fit them.
-  {
-    files: ['src/components/ui/**'],
-    rules: {
-      'react-refresh/only-export-components': 'off',
-      'react-hooks/set-state-in-effect': 'off',
-      'react-hooks/purity': 'off',
-    },
-  },
   {
     files: ['**/*.{ts,tsx}'],
     extends: [
@@ -27,6 +17,16 @@ export default defineConfig([
     ],
     languageOptions: {
       globals: globals.browser,
+    },
+  },
+  // Generated shadcn/ui primitives: they export helpers next to components
+  // and follow upstream patterns, so the app-code rules above don't fit them.
+  {
+    files: ['src/components/ui/**'],
+    rules: {
+      'react-refresh/only-export-components': 'off',
+      'react-hooks/set-state-in-effect': 'off',
+      'react-hooks/purity': 'off',
     },
   },
 ])
