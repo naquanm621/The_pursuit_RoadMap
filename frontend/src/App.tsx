@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Sparkles, Zap, Brain, Code, Database, Cpu, Globe, Rocket, Terminal, Layers, Star, ExternalLink, Briefcase, Search, GraduationCap, Plus, X, ArrowRight, Eye, EyeOff, Lock, User, Send, MessageSquare, History, LogOut, ChevronLeft, ChevronRight, Moon, Sun } from 'lucide-react';
+import { Sparkles, Zap, Brain, Code, Database, Cpu, Globe, Rocket, Terminal, Layers, Star, Briefcase, Search, GraduationCap, Plus, X, ArrowRight, Eye, EyeOff, Lock, User, Send, MessageSquare, History, LogOut, ChevronLeft, ChevronRight, Moon, Sun } from 'lucide-react';
 
 interface Week {
   id: number;
@@ -151,7 +151,6 @@ export default function App() {
   const [collapsedCards, setCollapsedCards] = useState<Set<string>>(new Set());
   
   // Trajectory Engine State
-  const [weight, setWeight] = useState(1);
   const [trajectoryName, setTrajectoryName] = useState("Aspiring AI Explorer");
   
   // Login State
@@ -266,7 +265,6 @@ export default function App() {
           body: JSON.stringify({ skills: allSkills }),
         });
         const data = await response.json();
-        setWeight(data.weight);
         setTrajectoryName(data.trajectoryName);
       } catch (error) {
         console.error('Trajectory fetch failed', error);
@@ -381,13 +379,6 @@ export default function App() {
       return () => clearTimeout(timer);
     }
   }, [completedWeeks, lastCombo, view, previousSkills]);
-
-  const allPaths = useMemo(() => {
-    const paths = staticPaths.filter(path =>
-      path.requiredWeeks.every(week => completedWeeks.includes(week))
-    );
-    return [...paths, ...aiPaths];
-  }, [completedWeeks, aiPaths]);
 
   const openJobSearch = (platform: string, query: string) => {
     let url = '';

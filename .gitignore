@@ -7,3 +7,6 @@ backend/src/**/*.d.ts
 backend/src/**/*.d.ts.map
 frontend/.env
 .vercel
+
+# macOS Finder metadata
+.DS_Store

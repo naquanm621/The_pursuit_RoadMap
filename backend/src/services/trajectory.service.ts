@@ -1,8 +1,3 @@
-export interface TrajectoryInfo {
-  weight: number;
-  trajectoryName: string;
-}
-
 export class TrajectoryService {
   // Prime mapping for core curriculum skills (Weeks 1-8)
   private static readonly skillPrimes: Record<string, number> = {
@@ -53,22 +48,5 @@ export class TrajectoryService {
     if (weight % 35 === 0) return "Workflow Designer"; // 5 (Problem ID) * 7 (Workflow)
     
     return "Custom AI Specialist";
-  }
-
-  /**
-   * Processes new skills to update weight and trajectory.
-   */
-  static updateTrajectory(currentWeight: number, newSkills: string[]): TrajectoryInfo {
-    const newWeight = this.calculateWeight(newSkills);
-    const combinedWeight = currentWeight * newWeight; // Since primes, W = W_old * W_new (if newSkills are disjoint)
-    // Actually, rule says W is product of ALL skills. 
-    // If input is total list of skills, we just calculate it.
-    // Let's assume input to this specific method is the full list or just new ones.
-    // The prompt says "Input: [List of Skills]". 
-    
-    return {
-      weight: newWeight,
-      trajectoryName: this.getTrajectoryName(newWeight)
-    };
   }
 }
