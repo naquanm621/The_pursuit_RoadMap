@@ -42,6 +42,8 @@
     "moduleDetection": "force",
     "skipLibCheck": true,
   },
+  // Only compile the app; tests run through vitest.
+  "include": ["src"],
   "ts-node": {
     "esm": true,
     "experimentalSpecifierResolution": "node"

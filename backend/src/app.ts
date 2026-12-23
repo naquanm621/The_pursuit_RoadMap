@@ -6,6 +6,8 @@ import * as path from 'path';
 
 import { GeminiService } from './services/gemini.service.js';
 import { TrajectoryService } from './services/trajectory.service.js';
+import { requireGoogleUser } from './auth.js';
+import { rateLimitPerUser } from './rate-limit.js';
 
 dotenv.config();
 
@@ -22,8 +24,15 @@ app.get('/api/health', (_req, res) => {
     ok: true,
     service: 'pursuit-roadmap-api',
     aiConfigured: Boolean(process.env.GEMINI_API_KEY?.trim()),
+    signInConfigured: Boolean(process.env.GOOGLE_CLIENT_ID?.trim()),
   });
 });
+
+// Everything below /api/health requires a signed-in Google user.
+app.use('/api', requireGoogleUser);
+
+// Gemini-backed routes: at most 30 calls per user per 10 minutes.
+const aiLimit = rateLimitPerUser({ limit: 30, windowMs: 10 * 60 * 1000 });
 
 // Trajectory Engine - Prime-Based Weighting System
 app.post('/api/trajectory', (req, res) => {
@@ -41,7 +50,7 @@ app.post('/api/trajectory', (req, res) => {
 });
 
 // AI Career Path endpoint - Dynamic Skill Combinations
-app.post('/api/career-path', async (req, res) => {
+app.post('/api/career-path', aiLimit, async (req, res) => {
   try {
     const { skills, gaps, trajectoryName: customTrajectory, existingTitles } = req.body ?? {};
     console.log('Generating career path for skills:', skills, 'gaps:', gaps);
@@ -71,7 +80,7 @@ app.post('/api/career-path', async (req, res) => {
 });
 
 // Job Description Match Endpoint
-app.post('/api/match-jd', async (req, res) => {
+app.post('/api/match-jd', aiLimit, async (req, res) => {
   try {
     const { jobDescription, skills } = req.body ?? {};
     if (typeof jobDescription !== 'string' || !jobDescription.trim()) {
@@ -88,7 +97,7 @@ app.post('/api/match-jd', async (req, res) => {
 });
 
 // Journey Log Chat Endpoint
-app.post('/api/chat', async (req, res) => {
+app.post('/api/chat', aiLimit, async (req, res) => {
   try {
     const { message, history, skills } = req.body ?? {};
     if (typeof message !== 'string' || !message.trim()) {
@@ -111,8 +120,13 @@ app.post('/api/chat', async (req, res) => {
   }
 });
 
-// Endpoint to trigger screenshot processing
-app.post('/api/process-curriculum', async (req, res) => {
+// Admin tool: send the curriculum screenshots to Gemini and return a
+// syllabus. Each call costs API quota, so it only exists in local
+// development, never on a deployed server.
+app.post('/api/process-curriculum', async (_req, res) => {
+  if (process.env.NODE_ENV === 'production') {
+    return res.status(404).json({ error: 'Not found' });
+  }
   try {
     const rootScreenshotsDirectory = path.resolve(process.cwd(), 'screenshots');
     const screenshotsDirectory = fs.existsSync(rootScreenshotsDirectory)

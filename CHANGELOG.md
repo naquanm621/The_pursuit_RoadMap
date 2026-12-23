@@ -2,6 +2,22 @@
 
 All major updates and architectural changes for the Pursuit AI Native Journey application.
 
+## [1.1.0] - 2026-12-23
+
+### Changed
+- **Google sign-in for everyone**: replaced the `@pursuit.org` email/password form (the password was never checked, and the email check ran only in the browser) with Sign in with Google. The API verifies the Google ID token on every request.
+- **App structure**: split the 1,669-line `App.tsx` into a state hook, data module and per-screen components. Screens verified pixel-identical before and after.
+
+### Added
+- Per-user rate limit on Gemini routes (30 calls / 10 min per instance).
+- Backend tests (sign-in, rate limit, prime weighting) and frontend typecheck/lint scripts.
+- 5-second timeout on the DuckDuckGo search that feeds career-path generation.
+
+### Removed
+- GitHub Pages deploy (it couldn't run the API). Vercel is the deploy target.
+- `/api/process-curriculum` in production (admin-only, costs Gemini quota).
+- Committed build output, `.DS_Store` files, `frontend_backup/`, unused pages and dead trajectory code.
+
 ## [1.0.0] - 2026-05-01
 
 ### Added

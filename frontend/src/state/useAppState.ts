@@ -2,6 +2,13 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { weeks, predictionData } from '../data/curriculum';
 import type { CareerPath, GoldenSkillNode, AppView, CareerPathResponse } from '../data/curriculum';
+import { apiPost } from '../lib/api';
+import {
+  onSessionExpired,
+  readUserFromToken,
+  setSession,
+  type SignedInUser,
+} from '../lib/session';
 
 export function useAppState() {
   const [view, setView] = useState<AppView>('login');
@@ -45,10 +52,11 @@ export function useAppState() {
   const [trajectoryName, setTrajectoryName] = useState("Aspiring AI Explorer");
   
   // Login State
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
+  const [user, setUser] = useState<SignedInUser | null>(null);
   const [loginError, setLoginError] = useState("");
+  // Where to return after re-signing in when a session expires mid-use.
+  const resumeViewRef = useRef<AppView | null>(null);
+  const email = user?.email ?? "";
 
   // Onboarding State
   const [previousSkills, setPreviousSkills] = useState<string[]>([]);
@@ -82,12 +90,7 @@ export function useAppState() {
         ...completedWeeks.map(id => weeks.find(w => w.id === id)?.skill).filter(Boolean),
         ...previousSkills
       ] as string[];
-      const res = await fetch('/api/match-jd', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ jobDescription: jdText, skills: allSkills })
-      });
-      const data = await res.json();
+      const data = await apiPost<NonNullable<typeof jdResult>>('/api/match-jd', { jobDescription: jdText, skills: allSkills });
       setJdResult(data);
     } catch {
       setJdResult({ matchScore: 0, matchedSkills: [], missingSkills: [], suggestedPath: '', recommendation: 'Failed to analyze. Please try again.' });
@@ -100,14 +103,34 @@ export function useAppState() {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [chatMessages]);
 
-  const handleLogin = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!email.toLowerCase().endsWith('@pursuit.org')) {
-      setLoginError("Access Restricted: @pursuit.org email required.");
-      return;
-    }
-    setView('onboarding');
+  // Called by the Google button with a signed ID token. The server verifies
+  // it on every API call; here we only read the name/email to display.
+  const signIn = (credential: string) => {
+    setSession(credential);
+    setUser(readUserFromToken(credential));
+    setLoginError("");
+    setView(resumeViewRef.current ?? 'onboarding');
+    resumeViewRef.current = null;
   };
+
+  const signOut = () => {
+    setSession(null);
+    window.google?.accounts.id.disableAutoSelect();
+    // Reload so nothing from this user's session stays in memory.
+    window.location.reload();
+  };
+
+  // A 401 from the API means the ~1 hour Google token expired: ask the user
+  // to sign in again, then put them back where they were.
+  useEffect(() => {
+    onSessionExpired(() => {
+      setView(current => {
+        if (current !== 'login') resumeViewRef.current = current;
+        return 'login';
+      });
+      setLoginError("Your session expired. Please sign in again.");
+    });
+  }, []);
 
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -150,12 +173,7 @@ export function useAppState() {
       const allSkills = [...previousSkills, ...curriculumSkills];
       
       try {
-        const response = await fetch(`/api/trajectory`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ skills: allSkills }),
-        });
-        const data = await response.json();
+        const data = await apiPost<{ weight: number; trajectoryName: string }>('/api/trajectory', { skills: allSkills });
         setTrajectoryName(data.trajectoryName);
       } catch (error) {
         console.error('Trajectory fetch failed', error);
@@ -196,17 +214,12 @@ export function useAppState() {
               trajectoryContext = `${lastNode.name} Specialist`;
             }
 
-            const response = await fetch(`/api/career-path`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ 
-                skills: allSkills, 
-                gaps,
-                trajectoryName: trajectoryContext,
-                existingTitles: discoveredNodes.map(d => d.name)
-              }),
+            const data = await apiPost<CareerPathResponse[]>('/api/career-path', {
+              skills: allSkills,
+              gaps,
+              trajectoryName: trajectoryContext,
+              existingTitles: discoveredNodes.map(d => d.name)
             });
-            const data = await response.json();
             
             if (Array.isArray(data)) {
               const lastNode = discoveredNodes[discoveredNodes.length - 1];
@@ -215,7 +228,7 @@ export function useAppState() {
               // Prevent overlapping AI path endpoints by spreading them in a grid
               const minSpacing = 14;
               const placedEndpoints: { x: number; y: number }[] = [];
-              const newPaths = (data as CareerPathResponse[]).map((item, idx): CareerPath => {
+              const newPaths = data.map((item, idx): CareerPath => {
                 let baseX = Math.min(item.x || 88, 92);
                 let baseY = Math.max(12, Math.min(88, item.y || (12 + idx * 14)));
                 // Shift away from already-placed endpoints to avoid overlap
@@ -328,11 +341,9 @@ export function useAppState() {
     trajectoryName,
     setTrajectoryName,
     email,
-    setEmail,
-    password,
-    setPassword,
-    showPassword,
-    setShowPassword,
+    user,
+    signIn,
+    signOut,
     loginError,
     setLoginError,
     previousSkills,
@@ -357,7 +368,6 @@ export function useAppState() {
     selectedSkillId,
     setSelectedSkillId,
     handleMatchJd,
-    handleLogin,
     handleSendMessage,
     toggleWeek,
     addPreviousSkill,

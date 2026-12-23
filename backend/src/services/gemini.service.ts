@@ -109,9 +109,14 @@ export class GeminiService {
 
   private static async searchDuckDuckGo(query: string): Promise<string> {
     try {
-      const searchResults = await duckDuckScrape.search(query, {
-        safeSearch: duckDuckScrape.SafeSearchType.STRICT
-      });
+      // Search results are optional context for Gemini. Never let a slow or
+      // rate-limited scrape hold up the Gemini call: give up after 5s.
+      const searchResults = await Promise.race([
+        duckDuckScrape.search(query, { safeSearch: duckDuckScrape.SafeSearchType.STRICT }),
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error('DuckDuckGo search timed out after 5s')), 5000),
+        ),
+      ]);
       const results = Array.isArray(searchResults) ? searchResults : (searchResults as any).results || [];
       return results.slice(0, 5).map((r: any) => `${r.title}: ${r.description}`).join('\n');
     } catch (error) {

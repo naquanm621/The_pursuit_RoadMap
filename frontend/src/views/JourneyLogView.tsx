@@ -4,7 +4,7 @@ import { weeks } from '../data/curriculum';
 import type { AppState } from '../state/useAppState';
 
 export function JourneyLogView({ app }: { app: AppState }) {
-  const { setView, completedWeeks, aiPaths, email, previousSkills, chatMessages, chatInput, setChatInput, isChatLoading, chatEndRef, handleSendMessage } = app;
+  const { setView, signOut, completedWeeks, aiPaths, email, previousSkills, chatMessages, chatInput, setChatInput, isChatLoading, chatEndRef, handleSendMessage } = app;
   return (
     <div className="fixed inset-0 bg-[#0a0a0f] flex flex-col">
       <div className="flex justify-between items-center p-6 border-b border-white/5 bg-black/40 backdrop-blur-md">
@@ -14,7 +14,7 @@ export function JourneyLogView({ app }: { app: AppState }) {
         </div>
         <div className="flex items-center gap-4">
           <div className="text-right hidden md:block"><p className="text-[9px] text-slate-500 font-bold uppercase">{email}</p></div>
-          <button onClick={() => setView('login')} className="bg-red-500/10 hover:bg-red-500 text-red-500 hover:text-white p-2 rounded-lg transition-all border border-red-500/20"><LogOut size={20} /></button>
+          <button onClick={signOut} title="Sign out" className="bg-red-500/10 hover:bg-red-500 text-red-500 hover:text-white p-2 rounded-lg transition-all border border-red-500/20"><LogOut size={20} /></button>
         </div>
       </div>
 
