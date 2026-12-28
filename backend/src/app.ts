@@ -6,12 +6,15 @@ import * as path from 'path';
 
 import { GeminiService } from './services/gemini.service.js';
 import { TrajectoryService } from './services/trajectory.service.js';
-import { requireGoogleUser } from './auth.js';
+import { googleClientId, requireGoogleUser } from './auth.js';
 import { rateLimitPerUser } from './rate-limit.js';
 
 dotenv.config();
 
 export const app = express();
+// Behind Vercel/Render proxies: take the client IP from X-Forwarded-For
+// (used to rate-limit guests).
+app.set('trust proxy', true);
 
 const isStringArray = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every(item => typeof item === 'string' && item.trim().length > 0);
@@ -24,11 +27,15 @@ app.get('/api/health', (_req, res) => {
     ok: true,
     service: 'pursuit-roadmap-api',
     aiConfigured: Boolean(process.env.GEMINI_API_KEY?.trim()),
-    signInConfigured: Boolean(process.env.GOOGLE_CLIENT_ID?.trim()),
+    // The UI reads these to decide between Google sign-in and guest mode.
+    // A Google client ID is public by design (it identifies the app).
+    signInRequired: Boolean(googleClientId()),
+    googleClientId: googleClientId() ?? null,
   });
 });
 
-// Everything below /api/health requires a signed-in Google user.
+// Everything below /api/health: a verified Google user when sign-in is on,
+// otherwise a guest identified by IP (see auth.ts).
 app.use('/api', requireGoogleUser);
 
 // Gemini-backed routes: at most 30 calls per user per 10 minutes.

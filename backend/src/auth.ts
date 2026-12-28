@@ -1,4 +1,11 @@
-// Google sign-in, verified on the server.
+// Google sign-in, verified on the server, and guest mode.
+//
+// Sign-in is ON when GOOGLE_CLIENT_ID is set and OFF (guest mode) when it
+// isn't. Guest mode is a deliberate beta choice: the app has no accounts
+// or stored data to protect, so the API is open and the per-user rate
+// limit falls back to the caller's IP address. Setting GOOGLE_CLIENT_ID
+// turns sign-in on for both the API and the UI (the UI reads it from
+// /api/health), with no code change.
 //
 // The browser signs in with Google Identity Services and receives an ID
 // token: a JWT signed by Google that says which account signed in and which
@@ -10,6 +17,11 @@ import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from 'jose';
 import type { NextFunction, Request, Response } from 'express';
 
 export type GoogleUser = { id: string; email: string; name?: string };
+export type ApiUser = GoogleUser | { id: string; guest: true };
+
+export function googleClientId(): string | undefined {
+  return process.env.GOOGLE_CLIENT_ID?.trim() || undefined;
+}
 
 const GOOGLE_ISSUERS = ['https://accounts.google.com', 'accounts.google.com'];
 let keys: JWTVerifyGetKey = createRemoteJWKSet(
@@ -45,11 +57,12 @@ export async function requireGoogleUser(
   res: Response,
   next: NextFunction,
 ) {
-  const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
+  const clientId = googleClientId();
   if (!clientId) {
-    // Fail closed: a missing config must never mean "no auth".
-    console.error('GOOGLE_CLIENT_ID is not set; rejecting API request.');
-    return res.status(503).json({ error: 'Sign-in is not configured on the server' });
+    // Guest mode: identify the caller by IP, only for rate limiting.
+    const user: ApiUser = { id: `ip:${req.ip ?? 'unknown'}`, guest: true };
+    res.locals.user = user;
+    return next();
   }
   const header = req.headers.authorization ?? '';
   const token = header.startsWith('Bearer ') ? header.slice(7).trim() : '';

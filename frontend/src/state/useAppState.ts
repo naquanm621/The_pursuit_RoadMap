@@ -56,7 +56,8 @@ export function useAppState() {
   const [loginError, setLoginError] = useState("");
   // Where to return after re-signing in when a session expires mid-use.
   const resumeViewRef = useRef<AppView | null>(null);
-  const email = user?.email ?? "";
+  // Shown in the Journey Log header: the Google email, or the guest's name.
+  const email = user?.email || user?.name || "";
 
   // Onboarding State
   const [previousSkills, setPreviousSkills] = useState<string[]>([]);
@@ -108,6 +109,14 @@ export function useAppState() {
   const signIn = (credential: string) => {
     setSession(credential);
     setUser(readUserFromToken(credential));
+    setLoginError("");
+    setView(resumeViewRef.current ?? 'onboarding');
+    resumeViewRef.current = null;
+  };
+
+  // Guest mode (sign-in off on the server): just a display name, no account.
+  const signInAsGuest = (name: string) => {
+    setUser({ email: '', name: name.trim() || 'Guest' });
     setLoginError("");
     setView(resumeViewRef.current ?? 'onboarding');
     resumeViewRef.current = null;
@@ -343,6 +352,7 @@ export function useAppState() {
     email,
     user,
     signIn,
+    signInAsGuest,
     signOut,
     loginError,
     setLoginError,

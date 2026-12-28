@@ -9,7 +9,8 @@ branch off your progress, and checks your fit against real job descriptions.
 
 ## Features
 
-- **Sign in with Google**: any Google account.
+- **Guest mode (beta)**: enter with a display name, no account needed.
+  Google sign-in is built in and turns on with one server setting.
 - **Onboarding**: enter skills you already have.
 - **Interactive roadmap**: an 8-week curriculum map. Completing weeks draws
   your path and unlocks built-in career tracks.
@@ -51,16 +52,22 @@ backend/src/
 
 ## Design decisions
 
-**Sign-in is checked by the server, not the browser.** The Google button
-gives the browser an ID token, a JWT signed by Google. Every API call sends
-it, and `backend/src/auth.ts` verifies the signature against Google's public
-keys, plus the issuer, the audience (this app's client ID) and the expiry.
-Without a valid token the API returns 401, so skipping the login screen gets
-you nothing. If `GOOGLE_CLIENT_ID` isn't configured, the API refuses every
-request rather than running unprotected.
+**One switch for sign-in, owned by the server.** The app runs in one of two
+modes, decided by the backend's `GOOGLE_CLIENT_ID`:
 
-**Gemini usage is limited per user.** AI routes allow 30 calls per user per
-10 minutes. The counter is in memory, so on Vercel each warm instance counts
+- **Guest mode** (unset, the current beta): no login. Visitors enter a display
+  name, and each IP address is treated as one user for rate limiting.
+- **Google sign-in** (set): the Google button gives the browser an ID token, a
+  JWT signed by Google. Every API call sends it, and `backend/src/auth.ts`
+  verifies the signature against Google's public keys, plus the issuer, the
+  audience (this app's client ID) and the expiry. Without a valid token the
+  API returns 401, so skipping the login screen gets you nothing.
+
+The login screen asks `/api/health` which mode is on, so the UI and the API
+can't disagree, and switching modes needs no frontend rebuild.
+
+**Gemini usage is limited per user.** AI routes allow 30 calls per user (or
+per IP address in guest mode) per 10 minutes. The counter is in memory, so on Vercel each warm instance counts
 separately: it's a brake on abuse, not an exact quota.
 
 **Why primes for skill combinations?** Each curriculum skill gets a prime
@@ -75,30 +82,31 @@ overflow, and a bitmask or `BigInt` would be the right switch.
 
 ## Run it locally
 
-You need Node.js 18+, a Gemini API key, and a Google OAuth client ID.
+You need Node.js 18+ and a Gemini API key.
 
-1. **Create the Google client ID**: in Google Cloud Console, go to APIs &
-   Services, then Credentials, then Create credentials, then OAuth client ID,
-   with type **Web application**. Under *Authorized JavaScript origins*, add
-   `http://localhost:5000` and your production URL.
-2. **Configure**:
+1. **Configure**:
    ```bash
-   cp backend/.env.example backend/.env      # GEMINI_API_KEY, GOOGLE_CLIENT_ID
-   cp frontend/.env.example frontend/.env    # VITE_GOOGLE_CLIENT_ID (same ID)
+   cp backend/.env.example backend/.env      # GEMINI_API_KEY
    ```
-3. **Start** both servers:
+2. **Start** both servers:
    ```bash
    npm install
    (cd backend && npm run dev)    # API on :3001
    (cd frontend && npm run dev)   # app on :5000, proxies /api to :3001
    ```
 
-On Vercel, set `GEMINI_API_KEY`, `GOOGLE_CLIENT_ID` and
-`VITE_GOOGLE_CLIENT_ID` in the project's environment variables.
+On Vercel, set `GEMINI_API_KEY` in the project's environment variables.
+
+**Turning on Google sign-in later**: in Google Cloud Console, go to APIs &
+Services, then Credentials, then Create credentials, then OAuth client ID,
+with type **Web application**. Under *Authorized JavaScript origins*, add
+`http://localhost:5000` and your production URL. Then set `GOOGLE_CLIENT_ID`
+on the server (Vercel or `backend/.env`) and redeploy. That's the only
+change.
 
 ## Checks
 
 ```bash
-(cd backend && npm test)                                       # sign-in, rate limit, prime weighting
+(cd backend && npm test)                                       # guest mode, sign-in, rate limit, prime weighting
 (cd frontend && npm run typecheck && npm run lint && npm run build)
 ```

@@ -5,11 +5,11 @@ All major updates and architectural changes for the Pursuit AI Native Journey ap
 ## [1.1.0] - 2026-12-23
 
 ### Changed
-- **Google sign-in for everyone**: replaced the `@pursuit.org` email/password form (the password was never checked, and the email check ran only in the browser) with Sign in with Google. The API verifies the Google ID token on every request.
+- **Open to everyone**: replaced the `@pursuit.org` email/password form (the password was never checked, and the email check ran only in the browser). The app now runs in guest mode (enter with a display name, API rate-limited per IP). Google sign-in, verified on the server on every request, is built in and switches on when `GOOGLE_CLIENT_ID` is set on the server.
 - **App structure**: split the 1,669-line `App.tsx` into a state hook, data module and per-screen components. Screens verified pixel-identical before and after.
 
 ### Added
-- Per-user rate limit on Gemini routes (30 calls / 10 min per instance).
+- Per-user (or per-IP for guests) rate limit on Gemini routes (30 calls / 10 min per instance).
 - Backend tests (sign-in, rate limit, prime weighting) and frontend typecheck/lint scripts.
 - 5-second timeout on the DuckDuckGo search that feeds career-path generation.
 

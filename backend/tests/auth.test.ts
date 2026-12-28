@@ -72,10 +72,18 @@ describe('API sign-in', () => {
     expect(res.status).toBe(401);
   });
 
-  it('fails closed (503) when GOOGLE_CLIENT_ID is not configured', async () => {
+  it('reports sign-in mode on /api/health', async () => {
+    const on = await (await fetch(`${base}/api/health`)).json();
+    expect(on).toMatchObject({ signInRequired: true, googleClientId: CLIENT_ID });
     delete process.env.GOOGLE_CLIENT_ID;
-    const res = await trajectory(`Bearer ${await token()}`);
-    expect(res.status).toBe(503);
+    const off = await (await fetch(`${base}/api/health`)).json();
+    expect(off).toMatchObject({ signInRequired: false, googleClientId: null });
+  });
+
+  it('lets guests in without a token when sign-in is off', async () => {
+    delete process.env.GOOGLE_CLIENT_ID;
+    const res = await trajectory();
+    expect(res.status).toBe(200);
   });
 
   it('hides the screenshot-processing admin route in production', async () => {
